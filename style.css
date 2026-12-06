@@ -343,6 +343,60 @@
             flex-shrink: 0;
         }
 
+        .episode-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 3px;
+            color: #ffffff;
+            text-align: center;
+            overflow: hidden;
+            position: relative;
+            background: linear-gradient(135deg, #64748b, #334155);
+        }
+
+        .episode-placeholder::before,
+        .episode-placeholder::after {
+            content: '';
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+        }
+
+        .episode-placeholder::before { transform: translate(-25px, -22px); }
+        .episode-placeholder::after { transform: translate(28px, 25px); }
+
+        .episode-placeholder-emoji,
+        .episode-placeholder-label {
+            position: relative;
+            z-index: 1;
+        }
+
+        .episode-placeholder-emoji { font-size: 1.8rem; line-height: 1; }
+        .episode-placeholder-label { font-size: 0.58rem; font-weight: 700; letter-spacing: 0.02em; }
+
+        .episode-placeholder.romance { background: linear-gradient(135deg, #ec4899, #9d174d); }
+        .episode-placeholder.horror { background: linear-gradient(135deg, #475569, #111827); }
+        .episode-placeholder.adventure { background: linear-gradient(135deg, #0d9488, #164e63); }
+        .episode-placeholder.action { background: linear-gradient(135deg, #f97316, #b91c1c); }
+        .episode-placeholder.mystery { background: linear-gradient(135deg, #6366f1, #312e81); }
+        .episode-placeholder.fantasy { background: linear-gradient(135deg, #8b5cf6, #4c1d95); }
+        .episode-placeholder.scifi { background: linear-gradient(135deg, #0284c7, #1e3a8a); }
+        .episode-placeholder.comedy { background: linear-gradient(135deg, #eab308, #c2410c); }
+
+        .reader-placeholder {
+            width: 100%;
+            min-height: 180px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .reader-placeholder .episode-placeholder-emoji { font-size: 4rem; }
+        .reader-placeholder .episode-placeholder-label { font-size: 0.85rem; }
+
         .episode-content-wrapper {
             flex: 1;
             min-width: 0;
@@ -423,6 +477,32 @@
             border-radius: 12px;
             border: 1px solid var(--border-color);
         }
+
+        .blog-header-card {
+            background: linear-gradient(135deg, #eff6ff, #fdf2f8);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 16px;
+        }
+
+        .blog-header-card h2 { margin: 0 0 5px; color: var(--text-primary); }
+        .blog-header-card p { margin: 0; color: var(--text-secondary); }
+        .blog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+        .blog-card { overflow: hidden; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 2px 8px rgba(15,23,42,.06); cursor: pointer; transition: transform .18s, box-shadow .18s; }
+        .blog-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15,23,42,.1); }
+        .blog-card-image { width: 100%; height: 160px; object-fit: cover; display: block; }
+        .blog-card-placeholder { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 3.2rem; background: linear-gradient(135deg, #6366f1, #ec4899); }
+        .blog-card-body { padding: 14px; }
+        .blog-card-date, .blog-reader-meta { color: var(--text-secondary); font-size: .78rem; margin-bottom: 6px; }
+        .blog-card h3 { margin: 0 0 7px; color: var(--text-primary); font-size: 1.08rem; }
+        .blog-card p { color: var(--text-secondary); font-size: .88rem; line-height: 1.5; margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .blog-read-btn { border: 0; color: var(--primary-color); background: transparent; padding: 0; font-weight: 700; cursor: pointer; }
+        .blog-card-stats { display: flex; gap: 12px; color: var(--text-secondary); font-size: .78rem; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-color); }
+        .blog-loading { text-align: center; color: var(--text-secondary); padding: 30px 10px; }
+        .blog-reader-image { max-width: 100%; max-height: 360px; object-fit: cover; border-radius: 10px; margin: 0 0 16px; display: block; }
+        .blog-actions-bar { flex-wrap: wrap; align-items: center; }
+        .blog-view-count { color: var(--text-secondary); font-size: .85rem; margin-left: auto; }
 
         .comments-header-title {
             font-size: 1.1rem;

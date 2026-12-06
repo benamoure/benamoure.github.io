@@ -191,6 +191,39 @@
             </section>
         </section>
 
+        <section id="blogView" class="view-section">
+            <div class="blog-header-card">
+                <h2><i class="fa-solid fa-newspaper"></i> Conseils & Blog</h2>
+                <p>Découvrez nos conseils, idées et contenus utiles.</p>
+            </div>
+            <div id="blogGrid" class="blog-grid"></div>
+        </section>
+
+        <section id="blogReaderView" class="view-section">
+            <article class="reader-container blog-reader-container">
+                <h2 id="blogReaderTitle" class="reader-title"></h2>
+                <div id="blogReaderMeta" class="blog-reader-meta"></div>
+                <div id="blogReaderContent"></div>
+                <div class="card-actions-bar blog-actions-bar">
+                    <div class="vote-group">
+                        <button class="btn-action" id="blogLikeBtn"><i class="fa-solid fa-thumbs-up"></i> <span id="blogLikeCount">0</span></button>
+                        <button class="btn-action" id="blogDislikeBtn"><i class="fa-solid fa-thumbs-down"></i> <span id="blogDislikeCount">0</span></button>
+                    </div>
+                    <button class="btn-action" id="blogShareBtn"><i class="fa-solid fa-share-nodes"></i> <span>Partager</span> <span id="blogShareCount">0</span></button>
+                    <span class="blog-view-count"><i class="fa-solid fa-eye"></i> <span id="blogViewCount">0</span></span>
+                </div>
+            </article>
+            <section class="comments-section">
+                <div class="comments-header-title"><i class="fa-solid fa-comments"></i><span id="blogCommentsCountLabel">Commentaires</span></div>
+                <div class="comment-form">
+                    <input type="text" id="blogCommentPseudo" placeholder="Votre nom ou pseudo..." maxlength="40">
+                    <textarea id="blogCommentMsg" rows="3" placeholder="Écrire un commentaire..."></textarea>
+                    <button id="blogSendCommentBtn" class="btn-submit-comment"><i class="fa-solid fa-paper-plane"></i> Publier</button>
+                </div>
+                <div id="blogCommentsList" class="comments-list"></div>
+            </section>
+        </section>
+
         <!-- SECTION PROFILS -->
         <section id="profileView" class="view-section">
             <div class="profile-container">

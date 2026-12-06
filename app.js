@@ -43,6 +43,10 @@ const footerHTML = `
                 <i class="fa-solid fa-book-open"></i>
                 <span>Séries</span>
             </button>
+            <button type="button" id="navBlog" class="nav-item">
+                <i class="fa-solid fa-newspaper"></i>
+                <span>Blog</span>
+            </button>
             <button type="button" id="navProfile" class="nav-item">
                 <i class="fa-solid fa-user"></i>
                 <span>Profil</span>

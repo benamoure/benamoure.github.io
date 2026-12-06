@@ -10,10 +10,13 @@ const headerTitle = document.getElementById('headerTitle');
         const seriesView = document.getElementById('seriesView');
         const episodesView = document.getElementById('episodesView');
         const readerView = document.getElementById('readerView');
+        const blogView = document.getElementById('blogView');
+        const blogReaderView = document.getElementById('blogReaderView');
         const profileView = document.getElementById('profileView');
 
         const navHome = document.getElementById('navHome');
         const navSeries = document.getElementById('navSeries');
+        const navBlog = document.getElementById('navBlog');
         const navProfile = document.getElementById('navProfile');
         const navEditor = document.getElementById('navEditor');
         const btnExploreFromHome = document.getElementById('btnExploreFromHome');
@@ -39,6 +42,9 @@ const headerTitle = document.getElementById('headerTitle');
         let currentEpisode = null;
         let allSeriesList = [];
         let allCurrentEpisodes = [];
+        let currentBlogArticle = null;
+        let allBlogArticles = [];
+        let initialBlogSlug = null;
 
         /* ========================================================
            FILTRE DES VISITES : MODE LOCAL & LISTE NOIRE D'UTILISATEURS
@@ -140,6 +146,16 @@ const headerTitle = document.getElementById('headerTitle');
             return vid;
         }
 
+        function getBrowserKey() {
+            let key = localStorage.getItem('benamoura_browser_key');
+            if (!key) {
+                const source = [navigator.userAgent, navigator.language, screen.width, screen.height, Intl.DateTimeFormat().resolvedOptions().timeZone].join('|');
+                key = 'BR_' + btoa(unescape(encodeURIComponent(source))).replace(/[^a-z0-9]/gi, '').substring(0, 80) + Math.random().toString(36).substring(2, 12);
+                localStorage.setItem('benamoura_browser_key', key);
+            }
+            return key;
+        }
+
         function trackAnalytics(eventType, targetTitle = '', targetId = '') {
             try {
                 // 1. Ne rien envoyer si le site est ouvert en local (localhost / fichier)
@@ -221,19 +237,83 @@ const headerTitle = document.getElementById('headerTitle');
             return (tmp.textContent || tmp.innerText || "").trim() || "Aucune description disponible...";
         }
 
-        function getDirectSeriesUrl(seriesId) {
-            const baseUrl = window.location.origin + window.location.pathname;
-            return `${baseUrl}?serie=${encodeURIComponent(seriesId)}`;
+        // Crée une couverture cohérente lorsqu'un épisode n'a pas d'image.
+        // Le contexte de la série est utilisé pour mieux choisir l'emoji et la couleur.
+        function getEpisodePlaceholder(episodeTitle, seriesTitle = '') {
+            const context = `${seriesTitle} ${episodeTitle}`
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase();
+
+            const themes = [
+                { words: ['amour', 'coeur', 'romance', 'relation', 'couple', 'passion'], emoji: '💖', label: 'Romance', theme: 'romance' },
+                { words: ['horreur', 'peur', 'fantome', 'sang', 'mort', 'nuit', 'demon'], emoji: '👻', label: 'Horreur', theme: 'horror' },
+                { words: ['aventure', 'voyage', 'tresor', 'exploration', 'ile', 'jungle'], emoji: '🗺️', label: 'Aventure', theme: 'adventure' },
+                { words: ['action', 'combat', 'guerre', 'mission', 'danger', 'police'], emoji: '⚡', label: 'Action', theme: 'action' },
+                { words: ['mystere', 'enquete', 'secret', 'crime', 'enigma'], emoji: '🔎', label: 'Mystère', theme: 'mystery' },
+                { words: ['magie', 'dragon', 'royaume', 'fantasy', 'sortilege'], emoji: '✨', label: 'Fantaisie', theme: 'fantasy' },
+                { words: ['espace', 'science', 'robot', 'futur', 'planete'], emoji: '🚀', label: 'Science-fiction', theme: 'scifi' },
+                { words: ['rire', 'comedie', 'humour', 'blague'], emoji: '😂', label: 'Comédie', theme: 'comedy' }
+            ];
+
+            return themes.find(theme => theme.words.some(word => context.includes(word))) ||
+                { emoji: '📖', label: 'À découvrir', theme: 'default' };
         }
 
-        function getDirectEpisodeUrl(seriesId, episodeId) {
-            const baseUrl = window.location.origin + window.location.pathname;
-            return `${baseUrl}?serie=${encodeURIComponent(seriesId)}&episode=${encodeURIComponent(episodeId)}`;
+        function createEpisodePlaceholder(episodeTitle, seriesTitle = '', className = '') {
+            const placeholder = getEpisodePlaceholder(episodeTitle, seriesTitle);
+            return `<div class="episode-placeholder ${placeholder.theme} ${className}" role="img" aria-label="Illustration automatique : ${placeholder.label}">
+                <span class="episode-placeholder-emoji">${placeholder.emoji}</span>
+                <span class="episode-placeholder-label">${placeholder.label}</span>
+            </div>`;
         }
 
-        function updateBrowserUrl(params) {
+        // Les URLs publiques utilisent les noms lisibles, jamais les identifiants internes.
+        function slugify(value) {
+            return String(value || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/&/g, ' et ')
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'sans-titre';
+        }
+
+        function getSiteBasePath() {
+            const segments = window.location.pathname.split('/').filter(Boolean);
+            const routeIndex = segments.findIndex(segment =>
+                ['accueil', 'series', 'profil', 'blog'].includes(segment.toLowerCase())
+            );
+
+            if (routeIndex !== -1) {
+                return '/' + segments.slice(0, routeIndex).join('/') + '/';
+            }
+
+            const lastSegment = segments[segments.length - 1] || '';
+            if (lastSegment.includes('.')) {
+                return '/' + segments.slice(0, -1).join('/') + (segments.length > 1 ? '/' : '');
+            }
+
+            return window.location.pathname.endsWith('/') ? window.location.pathname : `${window.location.pathname}/`;
+        }
+
+        const SITE_BASE_PATH = getSiteBasePath();
+
+        function getDirectTabUrl(tabName) {
+            return `${window.location.origin}${SITE_BASE_PATH}${slugify(tabName)}`;
+        }
+
+        function getDirectSeriesUrl(seriesTitle) {
+            return `${window.location.origin}${SITE_BASE_PATH}series/${slugify(seriesTitle)}`;
+        }
+
+        function getDirectEpisodeUrl(seriesTitle, episodeTitle) {
+            return `${window.location.origin}${SITE_BASE_PATH}series/${slugify(seriesTitle)}/${slugify(episodeTitle)}`;
+        }
+
+        function updateBrowserUrl(route = '') {
             if (window.history.pushState) {
-                const newUrl = window.location.origin + window.location.pathname + (params ? `?${params}` : '');
+                const newUrl = `${window.location.origin}${SITE_BASE_PATH}${route}`;
                 window.history.pushState({ path: newUrl }, '', newUrl);
             }
         }
@@ -421,10 +501,13 @@ const headerTitle = document.getElementById('headerTitle');
             seriesView.classList.remove('active');
             episodesView.classList.remove('active');
             readerView.classList.remove('active');
+            blogView.classList.remove('active');
+            blogReaderView.classList.remove('active');
             profileView.classList.remove('active');
 
             navHome.classList.remove('active');
             navSeries.classList.remove('active');
+            navBlog.classList.remove('active');
             navProfile.classList.remove('active');
 
             // Affichage du bouton flottant "Add" uniquement dans la vue profil
@@ -437,30 +520,43 @@ const headerTitle = document.getElementById('headerTitle');
                 backBtn.style.display = 'none';
                 homeView.classList.add('active');
                 navHome.classList.add('active');
-                updateBrowserUrl('');
+                updateBrowserUrl('accueil');
                 trackAnalytics('Onglet_Visite', 'Accueil');
             } else if (viewName === 'series') {
                 headerTitle.textContent = "Benamoura";
                 backBtn.style.display = 'none';
                 seriesView.classList.add('active');
                 navSeries.classList.add('active');
-                updateBrowserUrl('');
+                updateBrowserUrl('series');
                 trackAnalytics('Onglet_Visite', 'Séries');
             } else if (viewName === 'profile') {
                 headerTitle.textContent = "Profil";
                 backBtn.style.display = 'none';
                 profileView.classList.add('active');
                 navProfile.classList.add('active');
-                updateBrowserUrl('');
+                updateBrowserUrl('profil');
                 renderProfiles();
                 trackAnalytics('Onglet_Visite', 'Profil');
+            } else if (viewName === 'blog') {
+                headerTitle.textContent = "Blog";
+                backBtn.style.display = 'none';
+                blogView.classList.add('active');
+                navBlog.classList.add('active');
+                updateBrowserUrl('blog');
+                fetchBlog();
+                trackAnalytics('Onglet_Visite', 'Blog');
+            } else if (viewName === 'blogReader') {
+                backBtn.style.display = 'flex';
+                blogReaderView.classList.add('active');
+                navBlog.classList.add('active');
+                if (currentBlogArticle) updateBrowserUrl(`blog/${slugify(currentBlogArticle.titre)}`);
             } else if (viewName === 'episodes') {
                 headerTitle.textContent = currentSeries ? currentSeries.titre : "Épisodes";
                 backBtn.style.display = 'flex';
                 episodesView.classList.add('active');
                 navSeries.classList.add('active');
                 if (currentSeries) {
-                    updateBrowserUrl(`serie=${encodeURIComponent(currentSeries.id)}`);
+                    updateBrowserUrl(`series/${slugify(currentSeries.titre)}`);
                     trackAnalytics('Lecture_Serie', currentSeries.titre, currentSeries.id);
                 }
             } else if (viewName === 'reader') {
@@ -468,7 +564,7 @@ const headerTitle = document.getElementById('headerTitle');
                 readerView.classList.add('active');
                 navSeries.classList.add('active');
                 if (currentSeries && currentEpisode) {
-                    updateBrowserUrl(`serie=${encodeURIComponent(currentSeries.id)}&episode=${encodeURIComponent(currentEpisode.id)}`);
+                    updateBrowserUrl(`series/${slugify(currentSeries.titre)}/${slugify(currentEpisode.titre)}`);
                     trackAnalytics('Lecture_Episode', (currentSeries.titre ? currentSeries.titre + ' - ' : '') + currentEpisode.titre, currentEpisode.id);
                 }
             }
@@ -505,7 +601,102 @@ const headerTitle = document.getElementById('headerTitle');
             }
         }
 
-        async function fetchSeries(initialTargetSeriesId = null, initialTargetEpisodeId = null) {
+        function getBlogShareUrl(article) {
+            return `${window.location.origin}${SITE_BASE_PATH}blog/${slugify(article.titre)}`;
+        }
+
+        async function sendBlogInteraction(action) {
+            if (!currentBlogArticle) return;
+            try {
+                const response = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        type: 'blogInteraction', action: action, articleId: currentBlogArticle.id,
+                        visitorId: getVisitorId(), browserKey: getBrowserKey()
+                    })
+                });
+                const result = await response.json();
+                if (result.status !== 'success') throw new Error(result.message || 'Interaction refusée');
+                Object.assign(currentBlogArticle, result);
+                if (action === 'like' || action === 'dislike') {
+                    localStorage.setItem(`blog_vote_${currentBlogArticle.id}`, result.userAction || '');
+                }
+                renderBlogActions();
+            } catch (error) {
+                console.warn('Interaction blog refusée :', error);
+            }
+        }
+
+        function renderBlogActions() {
+            if (!currentBlogArticle) return;
+            document.getElementById('blogLikeCount').textContent = currentBlogArticle.likes || 0;
+            document.getElementById('blogDislikeCount').textContent = currentBlogArticle.dislikes || 0;
+            document.getElementById('blogShareCount').textContent = currentBlogArticle.shares || 0;
+            document.getElementById('blogViewCount').textContent = currentBlogArticle.views || 0;
+            const vote = localStorage.getItem(`blog_vote_${currentBlogArticle.id}`);
+            document.getElementById('blogLikeBtn').classList.toggle('active-like', vote === 'like');
+            document.getElementById('blogDislikeBtn').classList.toggle('active-dislike', vote === 'dislike');
+        }
+
+        async function fetchBlog() {
+            const grid = document.getElementById('blogGrid');
+            grid.innerHTML = '<p class="blog-loading">Chargement des conseils...</p>';
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=getBlog&_=${Date.now()}`);
+                const result = await response.json();
+                allBlogArticles = result.status === 'success' ? result.data : [];
+                grid.innerHTML = '';
+                if (!allBlogArticles.length) {
+                    grid.innerHTML = '<p class="blog-loading">Aucun article publié pour le moment.</p>';
+                    return;
+                }
+                allBlogArticles.forEach(article => {
+                    const card = document.createElement('article');
+                    card.className = 'blog-card';
+                    const image = article.image
+                        ? `<img src="${article.image}" class="blog-card-image" alt="${article.titre}" loading="lazy">`
+                        : `<div class="blog-card-image blog-card-placeholder"><i class="fa-solid fa-lightbulb"></i></div>`;
+                    card.innerHTML = `${image}<div class="blog-card-body"><div class="blog-card-date">${article.date || 'Conseil Benamoura'}</div><h3>${article.titre}</h3><p>${article.extrait || 'Découvrez cet article et nos conseils.'}</p><button class="blog-read-btn">Lire la suite <i class="fa-solid fa-arrow-right"></i></button><div class="blog-card-stats"><span><i class="fa-solid fa-eye"></i> ${article.views || 0}</span><span><i class="fa-solid fa-thumbs-up"></i> ${article.likes || 0}</span><span><i class="fa-solid fa-comments"></i></span></div></div>`;
+                    card.addEventListener('click', () => openBlogArticle(article));
+                    grid.appendChild(card);
+                });
+                if (initialBlogSlug) {
+                    const article = allBlogArticles.find(item => slugify(item.titre) === initialBlogSlug);
+                    if (article) openBlogArticle(article);
+                    initialBlogSlug = null;
+                }
+            } catch (error) {
+                grid.innerHTML = '<p class="blog-loading">Impossible de charger les articles.</p>';
+            }
+        }
+
+        async function openBlogArticle(article) {
+            currentBlogArticle = article;
+            document.getElementById('blogReaderTitle').textContent = article.titre;
+            document.getElementById('blogReaderMeta').innerHTML = `<i class="fa-regular fa-calendar"></i> ${article.date || ''}`;
+            document.getElementById('blogReaderContent').innerHTML = article.image
+                ? `<img src="${article.image}" class="blog-reader-image" alt="${article.titre}">${article.contenu || ''}`
+                : (article.contenu || '');
+            renderBlogActions();
+            switchView('blogReader');
+            await sendBlogInteraction('view');
+            fetchBlogComments(article.id);
+        }
+
+        async function fetchBlogComments(articleId) {
+            const list = document.getElementById('blogCommentsList');
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=getBlogComments&articleId=${encodeURIComponent(articleId)}`);
+                const result = await response.json();
+                const comments = result.status === 'success' ? result.data : [];
+                document.getElementById('blogCommentsCountLabel').textContent = `Commentaires (${comments.length})`;
+                list.innerHTML = comments.length ? comments.map(comment => `<div class="comment-item"><div class="comment-author-bar"><span class="comment-author"><i class="fa-solid fa-user-circle"></i> ${comment.pseudo}</span><span class="comment-date">${comment.date}</span></div><p class="comment-text">${comment.message}</p></div>`).join('') : '<p class="blog-loading">Soyez le premier à commenter cet article.</p>';
+            } catch (error) {
+                list.innerHTML = '<p class="blog-loading">Erreur de chargement des commentaires.</p>';
+            }
+        }
+
+        async function fetchSeries(initialTargetSeriesId = null, initialTargetEpisodeId = null, initialTargetSeriesSlug = null, initialTargetEpisodeSlug = null, initialView = 'series') {
             loader.style.display = 'flex';
             seriesGrid.innerHTML = '';
 
@@ -624,7 +815,7 @@ const headerTitle = document.getElementById('headerTitle');
                             e.stopPropagation();
                             sendInteractionToSheet('serie', serie.id, 0, 0, 1);
                             
-                            const directUrl = getDirectSeriesUrl(serie.id);
+                            const directUrl = getDirectSeriesUrl(serie.titre);
                             const textDesc = stripHtmlToText(serie.contenu);
                             const shareMessage = `${serie.titre}\n\n${textDesc}\n\nCliquez sur le lien pour regarder cette série :\n${directUrl}`;
 
@@ -645,16 +836,19 @@ const headerTitle = document.getElementById('headerTitle');
                         loadSeriesEpisodeCount(serie.id);
                     });
 
-                    if (initialTargetSeriesId) {
-                        const matchedSerie = allSeriesList.find(s => String(s.id) === String(initialTargetSeriesId));
+                    if (initialTargetSeriesId || initialTargetSeriesSlug) {
+                        const matchedSerie = allSeriesList.find(s =>
+                            (initialTargetSeriesId && String(s.id) === String(initialTargetSeriesId)) ||
+                            (initialTargetSeriesSlug && slugify(s.titre) === initialTargetSeriesSlug)
+                        );
                         if (matchedSerie) {
                             currentSeries = matchedSerie;
-                            fetchEpisodes(matchedSerie.id, initialTargetEpisodeId);
+                            fetchEpisodes(matchedSerie.id, initialTargetEpisodeId, initialTargetEpisodeSlug);
                             return;
                         }
                     }
 
-                    switchView('series');
+                    switchView(initialView);
                 } else {
                     seriesGrid.innerHTML = `<p style="text-align:center; color: var(--text-secondary); margin-top: 40px;">Aucune série trouvée.</p>`;
                     switchView('series');
@@ -680,7 +874,7 @@ const headerTitle = document.getElementById('headerTitle');
             }
         }
 
-        async function fetchEpisodes(seriesId, initialEpisodeId = null) {
+        async function fetchEpisodes(seriesId, initialEpisodeId = null, initialEpisodeSlug = null) {
             loader.style.display = 'flex';
             episodesList.innerHTML = '';
             switchView('episodes');
@@ -699,11 +893,13 @@ const headerTitle = document.getElementById('headerTitle');
                         const card = document.createElement('div');
                         card.className = 'episode-card';
 
-                        const epImg = ep.image ? ep.image : (currentSeries && currentSeries.image ? currentSeries.image : 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=300&auto=format&fit=crop&q=60');
+                        const epImg = ep.image || '';
                         const epTextPreview = stripHtmlToText(ep.contenu);
 
                         card.innerHTML = `
-                            <img src="${epImg}" class="episode-thumb" alt="${ep.titre}" loading="lazy">
+                            ${epImg
+                                ? `<img src="${epImg}" class="episode-thumb" alt="${ep.titre}" loading="lazy">`
+                                : createEpisodePlaceholder(ep.titre, currentSeries ? currentSeries.titre : '', 'episode-thumb')}
                             <div class="episode-content-wrapper">
                                 <h4 class="episode-title">${ep.titre}</h4>
                                 <p class="line-clamp-3">${epTextPreview}</p>
@@ -717,8 +913,15 @@ const headerTitle = document.getElementById('headerTitle');
                         episodesList.appendChild(card);
                     });
 
-                    if (initialEpisodeId) {
-                        const matchedEp = allCurrentEpisodes.find(ep => String(ep.id) === String(initialEpisodeId));
+                    // Un épisode peut maintenant être ouvert directement avec son titre
+                    // dans l'URL (/series/nom-de-la-serie/titre-de-l-episode).
+                    // Ne tester que l'ID empêchait la résolution des liens partagés
+                    // qui utilisent uniquement le slug de l'épisode.
+                    if (initialEpisodeId || initialEpisodeSlug) {
+                        const matchedEp = allCurrentEpisodes.find(ep =>
+                            (initialEpisodeId && String(ep.id) === String(initialEpisodeId)) ||
+                            (initialEpisodeSlug && slugify(ep.titre) === initialEpisodeSlug)
+                        );
                         if (matchedEp) {
                             openReader(matchedEp);
                             return;
@@ -748,6 +951,8 @@ const headerTitle = document.getElementById('headerTitle');
 
             if (episode.image && !hasAlreadyImageInHtml && !containsSameImageUrl) {
                 contentHTML += `<img src="${episode.image}" class="reader-img" alt="${episode.titre}">`;
+            } else if (!episode.image) {
+                contentHTML += createEpisodePlaceholder(episode.titre, currentSeries ? currentSeries.titre : '', 'reader-placeholder');
             }
 
             contentHTML += rawContent;
@@ -844,8 +1049,7 @@ const headerTitle = document.getElementById('headerTitle');
 
             document.getElementById('shareEpisodeBtn').onclick = async () => {
                 sendInteractionToSheet('episode', ep.id, 0, 0, 1);
-                const sId = currentSeries ? currentSeries.id : '';
-                const directUrl = getDirectEpisodeUrl(sId, ep.id);
+                const directUrl = getDirectEpisodeUrl(currentSeries ? currentSeries.titre : 'series', ep.titre);
 
                 let rawText = stripHtmlToText(ep.contenu);
                 let excerpt = rawText;
@@ -956,8 +1160,42 @@ const headerTitle = document.getElementById('headerTitle');
             switchView('series');
         });
 
+        navBlog.addEventListener('click', () => {
+            switchView('blog');
+        });
+
         navProfile.addEventListener('click', () => {
             switchView('profile');
+        });
+
+        document.getElementById('blogLikeBtn').addEventListener('click', () => sendBlogInteraction('like'));
+        document.getElementById('blogDislikeBtn').addEventListener('click', () => sendBlogInteraction('dislike'));
+        document.getElementById('blogShareBtn').addEventListener('click', async () => {
+            if (!currentBlogArticle) return;
+            await sendBlogInteraction('share');
+            const url = getBlogShareUrl(currentBlogArticle);
+            const text = `${currentBlogArticle.titre}\n\n${currentBlogArticle.extrait || ''}\n\n${url}`;
+            if (navigator.share) {
+                try { await navigator.share({ title: currentBlogArticle.titre, text: text }); } catch (error) {}
+            } else {
+                await navigator.clipboard.writeText(text);
+                alert('Lien de l’article copié.');
+            }
+        });
+
+        document.getElementById('blogSendCommentBtn').addEventListener('click', async () => {
+            if (!currentBlogArticle) return;
+            const pseudo = document.getElementById('blogCommentPseudo').value.trim() || 'Anonyme';
+            const message = document.getElementById('blogCommentMsg').value.trim();
+            if (!message) return alert('Veuillez écrire un commentaire.');
+            try {
+                const response = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ type: 'blogComment', articleId: currentBlogArticle.id, pseudo: pseudo, message: message }) });
+                const result = await response.json();
+                if (result.status === 'success') {
+                    document.getElementById('blogCommentMsg').value = '';
+                    fetchBlogComments(currentBlogArticle.id);
+                } else alert(result.message || 'Impossible de publier le commentaire.');
+            } catch (error) { alert('Échec de connexion avec Google Sheets.'); }
         });
 
         btnExploreFromHome.addEventListener('click', () => {
@@ -967,6 +1205,8 @@ const headerTitle = document.getElementById('headerTitle');
         backBtn.addEventListener('click', () => {
             if (currentView === 'reader') {
                 switchView('episodes');
+            } else if (currentView === 'blogReader') {
+                switchView('blog');
             } else if (currentView === 'episodes') {
                 switchView('series');
             } else if (currentView === 'home' || currentView === 'profile') {
@@ -977,6 +1217,8 @@ const headerTitle = document.getElementById('headerTitle');
         refreshBtn.addEventListener('click', () => {
             if (currentView === 'series' || currentView === 'home') {
                 fetchSeries();
+            } else if (currentView === 'blog') {
+                fetchBlog();
             } else if (currentView === 'profile') {
                 renderProfiles();
             } else if (currentView === 'episodes' && currentSeries) {
@@ -1001,5 +1243,23 @@ const headerTitle = document.getElementById('headerTitle');
 
             const targetSerieId = urlParams.get('serie');
             const targetEpisodeId = urlParams.get('episode');
-            fetchSeries(targetSerieId, targetEpisodeId);
+
+            // Lecture des nouveaux chemins lisibles : /series/nom-serie/titre-episode.
+            const routePath = window.location.pathname.startsWith(SITE_BASE_PATH)
+                ? window.location.pathname.slice(SITE_BASE_PATH.length)
+                : '';
+            const routeSegments = routePath.split('/').filter(Boolean).map(decodeURIComponent);
+            const routeTab = routeSegments[0] || '';
+            const targetSerieSlug = routeTab.toLowerCase() === 'series' ? routeSegments[1] : null;
+            const targetEpisodeSlug = routeTab.toLowerCase() === 'series' ? routeSegments[2] : null;
+            initialBlogSlug = routeTab.toLowerCase() === 'blog' ? routeSegments[1] : null;
+            const initialView = ['accueil', 'series', 'profil', 'blog'].includes(routeTab.toLowerCase())
+                ? routeTab.toLowerCase()
+                : (targetSerieSlug ? 'series' : 'series');
+
+            if (initialView === 'blog') {
+                switchView('blog');
+            } else {
+                fetchSeries(targetSerieId, targetEpisodeId, targetSerieSlug, targetEpisodeSlug, initialView);
+            }
         });

@@ -761,6 +761,7 @@
                     <select id="typeSelect">
                         <option value="serie">Série</option>
                         <option value="episode">Épisode</option>
+                        <option value="blog">Article de blog</option>
                     </select>
 
                     <select id="seriesSelect">
@@ -1355,9 +1356,33 @@
             }
         }
 
+        async function loadBlogs() {
+            try {
+                seriesSelect.innerHTML = '<option value="">Chargement des articles...</option>';
+                const res = await fetch(`${SCRIPT_URL}?action=getBlog&includeDrafts=1`);
+                const json = await res.json();
+                seriesSelect.innerHTML = '<option value="new">+ Nouvel article</option>';
+                if (json.status === 'success') json.data.forEach(article => {
+                    const opt = document.createElement('option');
+                    opt.value = article.id;
+                    opt.textContent = article.titre;
+                    opt.dataset.content = article.contenu || '';
+                    opt.dataset.image = article.image || '';
+                    opt.dataset.statut = article.statut || 'Publié';
+                    seriesSelect.appendChild(opt);
+                });
+            } catch (e) { seriesSelect.innerHTML = '<option value="new">+ Nouvel article</option>'; }
+        }
+
         typeSelect.addEventListener('change', () => {
             currentRecordId = null;
-            if (typeSelect.value === 'serie') {
+            if (typeSelect.value === 'blog') {
+                episodeSelect.disabled = true;
+                episodeSelect.innerHTML = '<option value="">Non applicable (Mode Blog)</option>';
+                articleTitle.placeholder = "Titre du conseil / article";
+                saveBtnText.textContent = "Sauvegarder article";
+                loadBlogs();
+            } else if (typeSelect.value === 'serie') {
                 episodeSelect.disabled = true;
                 episodeSelect.innerHTML = '<option value="">Non applicable (Mode Série)</option>';
                 articleTitle.placeholder = "Titre de la nouvelle Série";
@@ -1373,7 +1398,27 @@
         seriesSelect.addEventListener('change', () => {
             const selectedOpt = seriesSelect.options[seriesSelect.selectedIndex];
 
-            if (typeSelect.value === 'serie') {
+            if (typeSelect.value === 'blog') {
+                if (selectedOpt && selectedOpt.value !== 'new' && selectedOpt.value) {
+                    currentRecordId = selectedOpt.value;
+                    articleTitle.value = selectedOpt.textContent;
+                    visualEditor.innerHTML = selectedOpt.dataset.content;
+                    codeEditor.value = selectedOpt.dataset.content;
+                    latestUploadedImage = selectedOpt.dataset.image;
+                    setPublishState(selectedOpt.dataset.statut !== 'Brouillon');
+                    saveBtnText.textContent = "Mettre à jour article";
+                    statusBadge.textContent = "Modification article existant";
+                } else {
+                    currentRecordId = null;
+                    articleTitle.value = '';
+                    visualEditor.innerHTML = '';
+                    codeEditor.value = '';
+                    latestUploadedImage = '';
+                    setPublishState(true);
+                    saveBtnText.textContent = "Sauvegarder article";
+                    statusBadge.textContent = "Nouvel article";
+                }
+            } else if (typeSelect.value === 'serie') {
                 if (selectedOpt && selectedOpt.value && selectedOpt.value !== 'new') {
                     currentRecordId = selectedOpt.value;
                     articleTitle.value = selectedOpt.textContent;
@@ -1480,7 +1525,9 @@
                         codeEditor.value = visualEditor.innerHTML;
                     }
 
-                    if (type === 'serie') {
+                    if (type === 'blog') {
+                        await loadBlogs();
+                    } else if (type === 'serie') {
                         await loadSeries();
                     } else {
                         await loadEpisodes(seriesId);
